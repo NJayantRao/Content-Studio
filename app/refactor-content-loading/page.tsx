@@ -1,44 +1,43 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import axios from "axios";
 
-export default function RefactorContentLoadingPage() {
+function LoadingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-
   const prompt = searchParams.get("prompt") || "";
-  const actionsParam = searchParams.get("actions") || "";
-  const actionArray = actionsParam ? actionsParam.split(",") : [];
+  const actions = searchParams.get("actions"); // Comma separated
 
   useEffect(() => {
-    const refactorContent = async () => {
-      try {
-        const res = await axios.post("/api/refactor", {
-          prompt,
-          actions: actionArray,
-        });
+  const refactorContent = async () => {
+    try {
+      const actionArray = actions ? actions.split(",") : [];
 
-        const data = res.data;
-        if (!data.success) throw new Error(data.message);
+      const res = await axios.post("/api/refactor", {
+        prompt,
+        actions: actionArray,
+      });
 
-        const params = new URLSearchParams();
-        params.set("prompt", data.prompt);
-        params.set("result", data.result);
-        params.set("actions", actionArray.join(","));
+      const data = res.data;
+      if (!data.success) throw new Error(data.message);
 
-        router.push(`/refactor-content?${params.toString()}`);
-      } catch (err) {
-        console.error("Refactor error:", err);
-        router.push("/");
-      }
-    };
+      const params = new URLSearchParams();
+      params.set("prompt", data.prompt);
+      params.set("result", data.result);
+      if (actions) params.set("actions", actions);
 
-    refactorContent();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      router.push(`/refactor-content?${params.toString()}`);
+    } catch (err) {
+      console.error("Refactor error:", err);
+      router.push("/");
+    }
+  };
+
+  refactorContent();
+}, [router, prompt, actions]);
 
   return (
     <LoadingScreen
@@ -53,5 +52,21 @@ export default function RefactorContentLoadingPage() {
         "Polishing final result...",
       ]}
     />
+  );
+}
+
+export default function RefactorContentLoadingPage() {
+  return (
+    <Suspense fallback={
+      <LoadingScreen
+        title="Improving your content..."
+        subtitle="AI is analyzing and rewriting your text"
+        promptDescription="Original content"
+        prompt=""
+        rotatingMessages={[]}
+      />
+    }>
+      <LoadingContent />
+    </Suspense>
   );
 }
