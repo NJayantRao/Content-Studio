@@ -1,55 +1,131 @@
-'use client'
+"use client";
 
-import React, { useState, useRef, useEffect } from 'react'
-import { 
-  Plus, Lightbulb, Paperclip, Image, FileCode,
-  ChevronDown, Check, Sparkles, Zap, Brain, Bolt, Github,
-  SendHorizontal
-} from 'lucide-react'
+import React, { useState, useRef, useEffect } from "react";
+import {
+  Plus,
+  Lightbulb,
+  Paperclip,
+  Image as ImageIcon,
+  FileCode,
+  ChevronDown,
+  Check,
+  Sparkles,
+  Zap,
+  Brain,
+  Bolt,
+  Hash,
+  PenTool,
+  RotateCcw,
+  Copy,
+  Wand2,
+  AlignLeft,
+} from "lucide-react";
+import axios from "axios";
+import { useRouter } from "next/navigation";
+import { RayBackground } from "./ray-background";
 
 // TYPES
-interface Model {
-  id: string
-  name: string
-  description: string
-  icon: React.ReactNode
-  badge?: string
-}
 
-// FIGMA ICON
-function FigmaIcon({ className }: { className?: string }) {
+// TYPES
+type StudioMode = "generation" | "refactor";
+type ContentType = "blog" | "short" | "email" | "social";
+type ContentTone = "formal" | "casual" | "interactive" | "persuasive";
+type RefactorAction =
+  | "fix_grammar"
+  | "rewrite_pro"
+  | "make_engaging"
+  | "summarize"
+  | "shorten"
+  | "expand"
+  | "change_tone"
+  | "seo_optimize";
+
+// UI COMPONENTS
+
+function CreditsDisplay({ credits }: { credits: number }) {
+  const isLow = credits < 5;
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none">
-      <path d="M8 24C10.208 24 12 22.208 12 20V16H8C5.792 16 4 17.792 4 20C4 22.208 5.792 24 8 24Z" fill="currentColor"/>
-      <path d="M4 12C4 9.792 5.792 8 8 8H12V16H8C5.792 16 4 14.208 4 12Z" fill="currentColor"/>
-      <path d="M4 4C4 1.792 5.792 0 8 0H12V8H8C5.792 8 4 6.208 4 4Z" fill="currentColor"/>
-      <path d="M12 0H16C18.208 0 20 1.792 20 4C20 6.208 18.208 8 16 8H12V0Z" fill="currentColor"/>
-      <path d="M20 12C20 14.208 18.208 16 16 16C13.792 16 12 14.208 12 12C12 9.792 13.792 8 16 8C18.208 8 20 9.792 20 12Z" fill="currentColor"/>
-    </svg>
-  )
+    <div
+      className={`absolute top-5 right-5 z-50 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all duration-300 ${
+        isLow
+          ? "bg-orange-500/10 text-orange-400 border-orange-500/20"
+          : "bg-blue-500/10 text-blue-400 border-blue-500/20"
+      }`}
+    >
+      <Zap className="size-3.5 fill-current" />
+      <span>{credits} credits left</span>
+    </div>
+  );
 }
 
-// MODEL SELECTOR
-const models: Model[] = [
-  { id: 'sonnet-4.5', name: 'Sonnet 4.5', description: 'Fast & intelligent', icon: <Zap className="size-4 text-blue-400" />, badge: 'Default' },
-  { id: 'opus-4.5', name: 'Opus 4.5', description: 'Most capable', icon: <Sparkles className="size-4 text-purple-400" />, badge: 'Pro' },
-  { id: 'haiku-4.5', name: 'Haiku 4.5', description: 'Lightning fast', icon: <Brain className="size-4 text-emerald-400" /> },
-  { id: 'gpt-4o', name: 'GPT-4o', description: 'OpenAI flagship', icon: <Sparkles className="size-4 text-green-400" /> },
-  { id: 'gemini-2.0', name: 'Gemini 2.0', description: 'Google AI', icon: <Brain className="size-4 text-cyan-400" /> }
-]
-
-function ModelSelector({ selectedModel = 'sonnet-4.5', onModelChange }: { 
-  selectedModel?: string
-  onModelChange?: (model: Model) => void 
+function ModeSwitcher({
+  mode,
+  setMode,
+}: {
+  mode: StudioMode;
+  setMode: (m: StudioMode) => void;
 }) {
-  const [isOpen, setIsOpen] = useState(false)
-  const [selected, setSelected] = useState(models.find(m => m.id === selectedModel) || models[0])
+  return (
+    <div className="flex bg-[#1a1a1e] p-1 rounded-lg border border-white/10 mb-6 w-fit mx-auto relative z-20 shadow-lg">
+      <button
+        onClick={() => setMode("generation")}
+        className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
+          mode === "generation"
+            ? "bg-[#2b2b30] text-white shadow-sm ring-1 ring-white/10"
+            : "text-[#8a8a8f] hover:text-white hover:bg-white/5"
+        }`}
+      >
+        <PenTool className="size-4" />
+        Generation
+      </button>
+      <button
+        onClick={() => setMode("refactor")}
+        className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${
+          mode === "refactor"
+            ? "bg-[#2b2b30] text-white shadow-sm ring-1 ring-white/10"
+            : "text-[#8a8a8f] hover:text-white hover:bg-white/5"
+        }`}
+      >
+        <RotateCcw className="size-4" />
+        Refactor
+      </button>
+    </div>
+  );
+}
 
-  const handleSelect = (model: Model) => {
-    setSelected(model)
-    setIsOpen(false)
-    onModelChange?.(model)
-  }
+// CONTENT TYPE SELECTOR
+function ContentTypeSelector({
+  selectedType,
+  setType,
+}: {
+  selectedType: ContentType;
+  setType: (t: ContentType) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const types: { id: ContentType; label: string; icon: React.ReactNode }[] = [
+    {
+      id: "blog",
+      label: "Blog Article",
+      icon: <PenTool className="size-4 text-blue-400" />,
+    },
+    {
+      id: "short",
+      label: "Short Content",
+      icon: <Zap className="size-4 text-orange-400" />,
+    },
+    {
+      id: "email",
+      label: "Email",
+      icon: <Sparkles className="size-4 text-green-400" />,
+    },
+    {
+      id: "social",
+      label: "Social Post",
+      icon: <Hash className="size-4 text-purple-400" />,
+    },
+  ];
+
+  const selected = types.find((t) => t.id === selectedType) || types[0];
 
   return (
     <div className="relative">
@@ -58,41 +134,41 @@ function ModelSelector({ selectedModel = 'sonnet-4.5', onModelChange }: {
         className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 text-[#8a8a8f] hover:text-white hover:bg-white/5 active:scale-95"
       >
         {selected.icon}
-        <span>{selected.name}</span>
-        <ChevronDown className={`size-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        <span>{selected.label}</span>
+        <ChevronDown
+          className={`size-3.5 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+        />
       </button>
 
       {isOpen && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-          <div className="absolute bottom-full left-0 mb-2 z-50 min-w-[220px] bg-[#1a1a1e]/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl shadow-black/50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setIsOpen(false)}
+          />
+          <div className="absolute bottom-full left-0 mb-2 z-50 min-w-[200px] bg-[#1a1a1e]/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl shadow-black/50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
             <div className="p-1.5">
               <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#5a5a5f]">
-                Select Model
+                Content Type
               </div>
-              {models.map((model) => (
+              {types.map((type) => (
                 <button
-                  key={model.id}
-                  onClick={() => handleSelect(model)}
+                  key={type.id}
+                  onClick={() => {
+                    setType(type.id);
+                    setIsOpen(false);
+                  }}
                   className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-left transition-all duration-150 ${
-                    selected.id === model.id ? 'bg-white/10 text-white' : 'text-[#a0a0a5] hover:bg-white/5 hover:text-white'
+                    selectedType === type.id
+                      ? "bg-white/10 text-white"
+                      : "text-[#a0a0a5] hover:bg-white/5 hover:text-white"
                   }`}
                 >
-                  <div className="flex-shrink-0">{model.icon}</div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium">{model.name}</span>
-                      {model.badge && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                          model.badge === 'Pro' ? 'bg-purple-500/20 text-purple-300' : 'bg-blue-500/20 text-blue-300'
-                        }`}>
-                          {model.badge}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-[#6a6a6f]">{model.description}</span>
-                  </div>
-                  {selected.id === model.id && <Check className="size-4 text-blue-400 flex-shrink-0" />}
+                  <div className="flex-shrink-0">{type.icon}</div>
+                  <span className="text-sm font-medium">{type.label}</span>
+                  {selectedType === type.id && (
+                    <Check className="size-4 text-blue-400 ml-auto" />
+                  )}
                 </button>
               ))}
             </div>
@@ -100,39 +176,227 @@ function ModelSelector({ selectedModel = 'sonnet-4.5', onModelChange }: {
         </>
       )}
     </div>
-  )
+  );
+}
+
+// TONE SELECTOR
+function ToneSelector({
+  selectedTone,
+  setTone,
+}: {
+  selectedTone: ContentTone;
+  setTone: (t: ContentTone) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const tones: { id: ContentTone; label: string; icon: React.ReactNode }[] = [
+    {
+      id: "formal",
+      label: "Formal",
+      icon: <AlignLeft className="size-4 text-slate-400" />,
+    },
+    {
+      id: "casual",
+      label: "Casual",
+      icon: <Sparkles className="size-4 text-yellow-400" />,
+    },
+    {
+      id: "interactive",
+      label: "Interactive",
+      icon: <Zap className="size-4 text-blue-400" />,
+    },
+    {
+      id: "persuasive",
+      label: "Persuasive",
+      icon: <Wand2 className="size-4 text-purple-400" />,
+    },
+  ];
+
+  const selected = tones.find((t) => t.id === selectedTone) || tones[0];
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium text-[#6a6a6f] hover:text-white hover:bg-white/5 transition-all duration-200 active:scale-95"
+      >
+        {selected.icon}
+        <span className="hidden sm:inline">{selected.label}</span>
+        <ChevronDown
+          className={`size-3.5 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {isOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setIsOpen(false)}
+          />
+          <div className="absolute bottom-full right-0 mb-2 z-50 min-w-[180px] bg-[#1a1a1e]/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl shadow-black/50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <div className="p-1.5">
+              <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#5a5a5f]">
+                Select Tone
+              </div>
+              {tones.map((tone) => (
+                <button
+                  key={tone.id}
+                  onClick={() => {
+                    setTone(tone.id);
+                    setIsOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-left transition-all duration-150 ${
+                    selectedTone === tone.id
+                      ? "bg-white/10 text-white"
+                      : "text-[#a0a0a5] hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  <div className="flex-shrink-0">{tone.icon}</div>
+                  <span className="text-sm font-medium">{tone.label}</span>
+                  {selectedTone === tone.id && (
+                    <Check className="size-4 text-blue-400 ml-auto" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// REFACTOR ACTION SELECTOR
+function RefactorActionSelector({
+  selectedActions,
+  toggleAction,
+}: {
+  selectedActions: RefactorAction[];
+  toggleAction: (a: RefactorAction) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const actions: { id: RefactorAction; label: string }[] = [
+    { id: "fix_grammar", label: "Fix Grammar" },
+    { id: "rewrite_pro", label: "Rewrite Professional" },
+    { id: "make_engaging", label: "Make Engaging" },
+    { id: "summarize", label: "Summarize" },
+    { id: "shorten", label: "Shorten" },
+    { id: "expand", label: "Expand" },
+    { id: "change_tone", label: "Change Tone" },
+    { id: "seo_optimize", label: "SEO Optimize" },
+  ];
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 text-[#8a8a8f] hover:text-white hover:bg-white/5 active:scale-95"
+      >
+        <Wand2 className="size-4 text-purple-400" />
+        <span>
+          {selectedActions.length > 0
+            ? `${selectedActions.length} Actions`
+            : "Select Actions"}
+        </span>
+        <ChevronDown
+          className={`size-3.5 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {isOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setIsOpen(false)}
+          />
+          <div className="absolute bottom-full left-0 mb-2 z-50 min-w-[220px] bg-[#1a1a1e]/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl shadow-black/50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <div className="p-1.5">
+              <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#5a5a5f]">
+                Refactor Actions
+              </div>
+              {actions.map((action) => {
+                const isSelected = selectedActions.includes(action.id);
+                return (
+                  <button
+                    key={action.id}
+                    onClick={() => toggleAction(action.id)}
+                    className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-left transition-all duration-150 ${
+                      isSelected
+                        ? "bg-purple-500/20 text-purple-300"
+                        : "text-[#a0a0a5] hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <span className="text-sm font-medium">{action.label}</span>
+                    {isSelected && (
+                      <Check className="size-4 text-purple-400 ml-auto" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 // CHAT INPUT
-function ChatInput({ onSend, placeholder = "What do you want to build?" }: {
-  onSend?: (message: string) => void
-  placeholder?: string
+function ChatInput({
+  onSend,
+  placeholder,
+  mode,
+  type,
+  setType,
+  tone,
+  setTone,
+  selectedActions,
+  toggleAction,
+}: {
+  onSend?: (message: string) => void;
+  placeholder?: string;
+  mode: StudioMode;
+  type: ContentType;
+  setType: (t: ContentType) => void;
+  tone: ContentTone;
+  setTone: (t: ContentTone) => void;
+  selectedActions: RefactorAction[];
+  toggleAction: (a: RefactorAction) => void;
 }) {
-  const [message, setMessage] = useState('')
-  const [showAttachMenu, setShowAttachMenu] = useState(false)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [message, setMessage] = useState("");
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    const textarea = textareaRef.current
+    const textarea = textareaRef.current;
     if (textarea) {
-      textarea.style.height = 'auto'
-      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`
+      textarea.style.height = "auto";
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
     }
-  }, [message])
+  }, [message]);
 
-  const handleSubmit = () => {
-    if (message.trim()) {
-      onSend?.(message)
-      setMessage('')
-    }
-  }
+  const handleSubmit = async () => {
+    if (!message.trim()) return;
+    onSend?.(message);
+    setMessage("");
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSubmit()
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
     }
-  }
+  };
+
+  // Dynamic values
+  const defaultPlaceholder =
+    mode === "generation"
+      ? "Describe the content you want to generate..."
+      : "Paste your content to improve...";
+  const finalPlaceholder = placeholder || defaultPlaceholder;
+
+  const buttonText =
+    mode === "generation" ? "Generate Content" : "Improve Content";
+  const ButtonIcon = mode === "generation" ? Sparkles : Wand2;
 
   return (
     <div className="relative w-full max-w-[680px] mx-auto">
@@ -144,33 +408,50 @@ function ChatInput({ onSend, placeholder = "What do you want to build?" }: {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder}
+            placeholder={finalPlaceholder}
             className="w-full resize-none bg-transparent text-[15px] text-white placeholder-[#5a5a5f] px-5 pt-5 pb-3 focus:outline-none min-h-[80px] max-h-[200px]"
-            style={{ height: '80px' }}
+            style={{ height: "80px" }}
           />
         </div>
 
         <div className="flex items-center justify-between px-3 pb-3 pt-1">
           <div className="flex items-center gap-1">
-            <div className="relative">
+            {/* <div className="relative">
               <button
                 onClick={() => setShowAttachMenu(!showAttachMenu)}
                 className="flex items-center justify-center size-8 rounded-full bg-white/[0.08] hover:bg-white/[0.12] text-[#8a8a8f] hover:text-white transition-all duration-200 active:scale-95"
               >
-                <Plus className={`size-4 transition-transform duration-200 ${showAttachMenu ? 'rotate-45' : ''}`} />
+                <Plus
+                  className={`size-4 transition-transform duration-200 ${showAttachMenu ? "rotate-45" : ""}`}
+                />
               </button>
 
               {showAttachMenu && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setShowAttachMenu(false)} />
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowAttachMenu(false)}
+                  />
                   <div className="absolute bottom-full left-0 mb-2 z-50 bg-[#1a1a1e]/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl shadow-black/50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
                     <div className="p-1.5 min-w-[180px]">
                       {[
-                        { icon: <Paperclip className="size-4" />, label: 'Upload file' },
-                        { icon: <Image className="size-4" />, label: 'Add image' },
-                        { icon: <FileCode className="size-4" />, label: 'Import code' }
+                        {
+                          icon: <Paperclip className="size-4" />,
+                          label: "Upload file",
+                        },
+                        {
+                          icon: <ImageIcon className="size-4" />,
+                          label: "Add image",
+                        },
+                        {
+                          icon: <FileCode className="size-4" />,
+                          label: "Import code",
+                        },
                       ].map((item, i) => (
-                        <button key={i} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[#a0a0a5] hover:bg-white/5 hover:text-white transition-all duration-150">
+                        <button
+                          key={i}
+                          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[#a0a0a5] hover:bg-white/5 hover:text-white transition-all duration-150"
+                        >
                           {item.icon}
                           <span className="text-sm">{item.label}</span>
                         </button>
@@ -179,156 +460,207 @@ function ChatInput({ onSend, placeholder = "What do you want to build?" }: {
                   </div>
                 </>
               )}
-            </div>
-            <ModelSelector />
+            </div> */}
+
+            {/* Replaces ModelSelector */}
+            {mode === "generation" ? (
+              <ContentTypeSelector selectedType={type} setType={setType} />
+            ) : (
+              <RefactorActionSelector
+                selectedActions={selectedActions}
+                toggleAction={toggleAction}
+              />
+            )}
           </div>
 
           <div className="flex-1" />
 
           <div className="flex items-center gap-2">
-            <button className="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium text-[#6a6a6f] hover:text-white hover:bg-white/5 transition-all duration-200">
-              <Lightbulb className="size-4" />
-              <span className="hidden sm:inline">Plan</span>
-            </button>
+            {/* Replaces Plan Button */}
+            {mode === "generation" && (
+              <ToneSelector selectedTone={tone} setTone={setTone} />
+            )}
 
             <button
               onClick={handleSubmit}
               disabled={!message.trim()}
-              className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium bg-[#1488fc] hover:bg-[#1a94ff] text-white transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 shadow-[0_0_20px_rgba(20,136,252,0.3)]"
+              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium text-white transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 shadow-lg ${
+                mode === "generation"
+                  ? "bg-blue-600 hover:bg-blue-500 shadow-blue-500/20"
+                  : "bg-purple-600 hover:bg-purple-500 shadow-purple-500/20"
+              }`}
             >
-              <span className="hidden sm:inline">Build now</span>
-              <SendHorizontal className="size-4" />
+              <span className="hidden sm:inline">{buttonText}</span>
+              <ButtonIcon className="size-4" />
             </button>
           </div>
         </div>
       </div>
     </div>
-  )
-}
-
-// Ray Background
-function RayBackground() {
-  return (
-    <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none select-none">
-      <div className="absolute inset-0 bg-[#0f0f0f]" />
-      <div 
-        className="absolute left-1/2 -translate-x-1/2 w-[4000px] h-[1800px] sm:w-[6000px]"
-        style={{
-          background: `radial-gradient(circle at center 800px, rgba(20, 136, 252, 0.8) 0%, rgba(20, 136, 252, 0.35) 14%, rgba(20, 136, 252, 0.18) 18%, rgba(20, 136, 252, 0.08) 22%, rgba(17, 17, 20, 0.2) 25%)`
-        }}
-      />
-      <div 
-        className="absolute top-[175px] left-1/2 w-[1600px] h-[1600px] sm:top-1/2 sm:w-[3043px] sm:h-[2865px]"
-        style={{ transform: 'translate(-50%) rotate(180deg)' }}
-      >
-        <div className="absolute w-full h-full rounded-full -mt-[13px]" style={{ background: 'radial-gradient(43.89% 25.74% at 50.02% 97.24%, #111114 0%, #0f0f0f 100%)', border: '16px solid white', transform: 'rotate(180deg)', zIndex: 5 }} />
-        <div className="absolute w-full h-full rounded-full bg-[#0f0f0f] -mt-[11px]" style={{ border: '23px solid #b7d7f6', transform: 'rotate(180deg)', zIndex: 4 }} />
-        <div className="absolute w-full h-full rounded-full bg-[#0f0f0f] -mt-[8px]" style={{ border: '23px solid #8fc1f2', transform: 'rotate(180deg)', zIndex: 3 }} />
-        <div className="absolute w-full h-full rounded-full bg-[#0f0f0f] -mt-[4px]" style={{ border: '23px solid #64acf6', transform: 'rotate(180deg)', zIndex: 2 }} />
-        <div className="absolute w-full h-full rounded-full bg-[#0f0f0f]" style={{ border: '20px solid #1172e2', boxShadow: '0 -15px 24.8px rgba(17, 114, 226, 0.6)', transform: 'rotate(180deg)', zIndex: 1 }} />
-      </div>
-    </div>
-  )
+  );
 }
 
 // ANNOUNCEMENT BADGE COMPONENT
-function AnnouncementBadge({ text, href = "#" }: { text: string; href?: string }) {
+function AnnouncementBadge({
+  text,
+  href = "#",
+}: {
+  text: string;
+  href?: string;
+}) {
   const content = (
     <>
-      <span className="absolute top-0 left-0 right-0 h-1/2 pointer-events-none opacity-70 mix-blend-overlay" style={{ background: 'radial-gradient(ellipse at center top, rgba(255, 255, 255, 0.15) 0%, transparent 70%)' }} />
-      <span className="absolute -top-px left-1/2 -translate-x-1/2 h-[2px] w-[100px] opacity-60" style={{ background: 'linear-gradient(90deg, transparent 0%, rgba(37, 119, 255, 0.8) 20%, rgba(126, 93, 225, 0.8) 50%, rgba(59, 130, 246, 0.8) 80%, transparent 100%)', filter: 'blur(0.5px)' }} />
+      <span
+        className="absolute top-0 left-0 right-0 h-1/2 pointer-events-none opacity-70 mix-blend-overlay"
+        style={{
+          background:
+            "radial-gradient(ellipse at center top, rgba(255, 255, 255, 0.15) 0%, transparent 70%)",
+        }}
+      />
+      <span
+        className="absolute -top-px left-1/2 -translate-x-1/2 h-[2px] w-[100px] opacity-60"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent 0%, rgba(37, 119, 255, 0.8) 20%, rgba(126, 93, 225, 0.8) 50%, rgba(59, 130, 246, 0.8) 80%, transparent 100%)",
+          filter: "blur(0.5px)",
+        }}
+      />
       <Bolt className="size-4 relative z-10 text-white" />
       <span className="relative z-10 text-white font-medium">{text}</span>
     </>
-  )
+  );
 
-  const className = "relative inline-flex items-center gap-2 px-5 py-2 min-h-[40px] rounded-full text-sm overflow-hidden transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+  const className =
+    "relative inline-flex items-center gap-2 px-5 py-2 min-h-[40px] rounded-full text-sm overflow-hidden transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer";
   const style = {
-    background: 'linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))',
-    backdropFilter: 'blur(20px) saturate(140%)',
-    boxShadow: 'inset 0 1px rgba(255,255,255,0.2), inset 0 -1px rgba(0,0,0,0.1), 0 8px 32px -8px rgba(0,0,0,0.1), 0 0 0 1px rgba(255,255,255,0.08)'
-  }
+    background:
+      "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))",
+    backdropFilter: "blur(20px) saturate(140%)",
+    boxShadow:
+      "inset 0 1px rgba(255,255,255,0.2), inset 0 -1px rgba(0,0,0,0.1), 0 8px 32px -8px rgba(0,0,0,0.1), 0 0 0 1px rgba(255,255,255,0.08)",
+  };
 
-  return href !== '#' ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style}>{content}</a>
+  return href !== "#" ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+      style={style}
+    >
+      {content}
+    </a>
   ) : (
-    <button className={className} style={style}>{content}</button>
-  )
-}
-
-// IMPORT BUTTONS COMPONENT
-function ImportButtons({ onImport }: { onImport?: (source: string) => void }) {
-  return (
-    <div className="flex items-center gap-4 justify-center">
-      <span className="text-sm text-[#6a6a6f]">or import from</span>
-      <div className="flex gap-2">
-        {[
-          { id: 'figma', name: 'Figma', icon: <FigmaIcon className="size-4" /> },
-          { id: 'github', name: 'GitHub', icon: <Github className="size-4" /> }
-        ].map((option) => (
-          <button
-            key={option.id}
-            onClick={() => onImport?.(option.id)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-white/10 bg-[#0f0f0f] hover:bg-[#1a1a1e] text-[#8a8a8f] hover:text-white transition-all duration-200 active:scale-95"
-          >
-            {option.icon}
-            <span>{option.name}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  )
+    <button className={className} style={style}>
+      {content}
+    </button>
+  );
 }
 
 // MAIN BOLT CHAT COMPONENT
 interface BoltChatProps {
-  title?: string
-  subtitle?: string
-  announcementText?: string
-  announcementHref?: string
-  placeholder?: string
-  onSend?: (message: string) => void
-  onImport?: (source: string) => void
+  title?: string;
+  subtitle?: string;
+  announcementText?: string;
+  announcementHref?: string;
+  placeholder?: string;
+  onSend?: (message: string) => void;
 }
 
 export function BoltStyleChat({
-  title = "What will you",
-  subtitle = "Create stunning apps & websites by chatting with AI.",
-  announcementText = "Introducing Bolt V2",
+  title = "AI Content",
+  subtitle = "Generate, rewrite and optimize content using AI.",
+  announcementText = "New: Content Studio V2",
   announcementHref = "#",
-  placeholder = "What do you want to build?",
+  placeholder,
   onSend,
-  onImport
 }: BoltChatProps) {
+  const router = useRouter(); // Use App Router
+
+  // Global State
+  const [mode, setMode] = useState<StudioMode>("generation");
+  const [credits, setCredits] = useState(18);
+
+  // Generation State
+  const [type, setType] = useState<ContentType>("blog");
+  const [tone, setTone] = useState<ContentTone>("formal");
+
+  // Refactor State
+  const [selectedActions, setSelectedActions] = useState<RefactorAction[]>([]);
+
+  const handleToggleAction = (action: RefactorAction) => {
+    if (selectedActions.includes(action)) {
+      setSelectedActions(selectedActions.filter((a) => a !== action));
+    } else {
+      setSelectedActions([...selectedActions, action]);
+    }
+  };
+
+  const handleSend = (message: string) => {
+    if (credits <= 0) return;
+    setCredits((prev) => Math.max(0, prev - 1));
+
+    // Redirect to loading page instead of local generation
+    const params = new URLSearchParams();
+    params.set("prompt", message);
+
+    if (mode === "generation") {
+      params.set("type", type);
+      params.set("tone", tone);
+      router.push(`/generate-content-loading?${params.toString()}`);
+    } else {
+      params.set("actions", selectedActions.join(","));
+      router.push(`/refactor-content-loading?${params.toString()}`);
+    }
+
+    onSend?.(message);
+  };
+
   return (
-    <div className="relative flex flex-col items-center justify-center min-h-screen w-full overflow-hidden bg-[#0f0f0f]">
+    <div className="relative flex flex-col items-center justify-center min-h-screen w-full overflow-hidden bg-[#0f0f0f] font-sans">
       <RayBackground />
-      <div className="absolute top-[70px]">
-        {/* Announcement badge */}
-          <AnnouncementBadge text={announcementText} href={announcementHref} />
-        </div>
+
+      {/* <CreditsDisplay credits={credits} /> */}
+      <CreditsDisplay credits={credits} />
+
+      <div className="absolute top-[70px] z-20">
+        {/* <AnnouncementBadge text={announcementText} href={announcementHref} /> */}
+      </div>
+
       {/* Content container */}
-      <div className="absolute top-[66%] left-1/2 sm:top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center w-full h-full overflow-hidden px-4">
+      <div className="relative z-10 flex flex-col items-center justify-center w-full max-w-4xl mx-auto px-4 mt-20 sm:mt-0 min-h-[60vh]">
         {/* Title section */}
-        <div className="text-center mb-6">
-          <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-1">
-            {title}{' '}
-            <span className="bg-gradient-to-b from-[#4da5fc] via-[#4da5fc] to-white bg-clip-text text-transparent italic">
-              build
+        <div className="text-center mb-8 animate-in fade-in zoom-in duration-500">
+          <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-2">
+            {title}{" "}
+            <span className="bg-gradient-to-r from-blue-400 via-purple-400 to-blue-400 bg-clip-text text-transparent italic">
+              Studio
             </span>
-            {' '}today?
           </h1>
-          <p className="text-base font-semibold sm:text-lg text-[#8a8a8f]">{subtitle}</p>
+          <p className="text-base font-medium sm:text-lg text-[#8a8a8f]">
+            {subtitle}
+          </p>
         </div>
+
+        <ModeSwitcher mode={mode} setMode={setMode} />
 
         {/* Chat input */}
-        <div className="w-full max-w-[700px] mb-6 sm:mb-8 mt-2">
-          <ChatInput placeholder={placeholder} onSend={onSend} />
+        <div className="w-full max-w-[700px] mb-6 sm:mb-8">
+          <ChatInput
+            placeholder={placeholder}
+            onSend={handleSend}
+            mode={mode}
+            type={type}
+            setType={setType}
+            tone={tone}
+            setTone={setTone}
+            selectedActions={selectedActions}
+            toggleAction={handleToggleAction}
+          />
         </div>
 
-        {/* Import buttons */}
-        <ImportButtons onImport={onImport} />
+        {/* Output Panel removed - handled by workspace pages now */}
       </div>
     </div>
-  )
+  );
 }
