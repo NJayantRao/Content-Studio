@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { RayBackground } from "@/components/ui/ray-background";
 import { PromptSummaryStrip } from "@/components/ui/prompt-summary-strip";
 import { RotateCcw, Copy, Check, ArrowLeft } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 
 function RefactorContent() {
   const searchParams = useSearchParams();
@@ -69,7 +70,7 @@ function RefactorContent() {
 
             {/* Editor / Content */}
             <div className="p-8 text-base leading-relaxed text-[#e0e0e5] font-sans whitespace-pre-wrap flex-1">
-              {result}
+              <ReactMarkdown>{result}</ReactMarkdown>
             </div>
           </div>
         </div>

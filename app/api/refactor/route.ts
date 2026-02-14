@@ -70,7 +70,7 @@ ${prompt}
       prompt,
       result,
       meta: {
-        model: "gemini-1.5-flash",
+        model: "gemini-3-flash-preview",
         actions: safeActions,
         createdAt: new Date().toISOString(),
       },

@@ -42,5 +42,8 @@ export async function generateText({ type, prompt }: GenerateOptions) {
   });
 
   // 5️⃣ Return generated text
-  return response.text;
+  const text =
+  response.candidates?.[0]?.content?.parts?.[0]?.text ?? "No response";
+
+return text;
 }

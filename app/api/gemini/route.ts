@@ -5,9 +5,19 @@ export async function POST(req: NextRequest) {
   try {
     const { prompt, type } = await req.json();
 
+    // 🔥 normalize frontend types → AI types
+    const TYPE_MAP: Record<string, string> = {
+      blog: "blog",
+      short: "short_content",
+      email: "email",
+      social: "social_post",
+    };
+
+    const normalizedType = TYPE_MAP[type] || "blog";
+
     const result = await generateText({
       prompt,
-      type: type || "blog",
+      type: normalizedType,
     });
 
     return NextResponse.json({
@@ -16,7 +26,7 @@ export async function POST(req: NextRequest) {
       prompt,
       result,
       meta: {
-        model: "gemini-1.5-flash",
+        model: "gemini-3-flash-preview",
         createdAt: new Date().toISOString(),
       },
     });
